@@ -1,0 +1,253 @@
+#include <iostream>
+#include <vector>
+#include <memory>
+#include <string>
+#include <limits>
+using namespace std;
+
+// Base class: common information for every library item
+class LibraryItem {
+private:
+    int id;
+    string title;
+    bool available;
+
+protected:
+    string publisher;
+
+public:
+    LibraryItem(int itemId, string itemTitle, string itemPublisher)
+        : id(itemId), title(itemTitle), available(true), publisher(itemPublisher) {}
+
+    virtual ~LibraryItem() {
+        cout << "Library item " << id << " destroyed.\n";
+    }
+
+    int getId() const { return id; }
+    string getTitle() const { return title; }
+    bool isAvailable() const { return available; }
+
+    void borrowItem() {
+        if (available) {
+            available = false;
+            cout << "Item borrowed successfully.\n";
+        } else {
+            cout << "This item is already borrowed.\n";
+        }
+    }
+
+    void returnItem() {
+        if (!available) {
+            available = true;
+            cout << "Item returned successfully.\n";
+        } else {
+            cout << "This item is already in the library.\n";
+        }
+    }
+
+    // Virtual function: demonstrates runtime polymorphism
+    virtual void display() const = 0;
+};
+
+class Book : public LibraryItem {
+private:
+    string author;
+    int pages;
+
+public:
+    Book(int id, string title, string publisher, string bookAuthor, int bookPages)
+        : LibraryItem(id, title, publisher), author(bookAuthor), pages(bookPages) {}
+
+    ~Book() override {
+        cout << "Book object destroyed.\n";
+    }
+
+    void display() const override {
+        cout << "\n[BOOK]\n"
+             << "ID: " << getId() << "\n"
+             << "Title: " << getTitle() << "\n"
+             << "Author: " << author << "\n"
+             << "Publisher: " << publisher << "\n"
+             << "Pages: " << pages << "\n"
+             << "Status: " << (isAvailable() ? "Available" : "Borrowed") << "\n";
+    }
+};
+
+class Magazine : public LibraryItem {
+private:
+    int issueNumber;
+
+public:
+    Magazine(int id, string title, string publisher, int issue)
+        : LibraryItem(id, title, publisher), issueNumber(issue) {}
+
+    ~Magazine() override {
+        cout << "Magazine object destroyed.\n";
+    }
+
+    void display() const override {
+        cout << "\n[MAGAZINE]\n"
+             << "ID: " << getId() << "\n"
+             << "Title: " << getTitle() << "\n"
+             << "Publisher: " << publisher << "\n"
+             << "Issue number: " << issueNumber << "\n"
+             << "Status: " << (isAvailable() ? "Available" : "Borrowed") << "\n";
+    }
+};
+
+class Library {
+private:
+    vector<unique_ptr<LibraryItem>> items;
+
+public:
+    // Function overloading: search by ID or by title
+    LibraryItem* searchItem(int id) {
+        for (auto& item : items)
+            if (item->getId() == id) return item.get();
+        return nullptr;
+    }
+
+    LibraryItem* searchItem(const string& title) {
+        for (auto& item : items)
+            if (item->getTitle() == title) return item.get();
+        return nullptr;
+    }
+
+    void addBook() {
+        int id, pages;
+        string title, publisher, author;
+
+        cout << "Enter book ID: ";
+        cin >> id;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        if (searchItem(id)) {
+            cout << "An item with this ID already exists.\n";
+            return;
+        }
+
+        cout << "Enter book title: ";
+        getline(cin, title);
+        cout << "Enter publisher: ";
+        getline(cin, publisher);
+        cout << "Enter author: ";
+        getline(cin, author);
+        cout << "Enter number of pages: ";
+        cin >> pages;
+
+        items.push_back(make_unique<Book>(id, title, publisher, author, pages));
+        cout << "Book added successfully.\n";
+    }
+
+    void addMagazine() {
+        int id, issue;
+        string title, publisher;
+
+        cout << "Enter magazine ID: ";
+        cin >> id;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        if (searchItem(id)) {
+            cout << "An item with this ID already exists.\n";
+            return;
+        }
+
+        cout << "Enter magazine title: ";
+        getline(cin, title);
+        cout << "Enter publisher: ";
+        getline(cin, publisher);
+        cout << "Enter issue number: ";
+        cin >> issue;
+
+        items.push_back(make_unique<Magazine>(id, title, publisher, issue));
+        cout << "Magazine added successfully.\n";
+    }
+
+    void displayAll() const {
+        if (items.empty()) {
+            cout << "The library is empty.\n";
+            return;
+        }
+
+        for (const auto& item : items)
+            item->display(); // Calls the correct derived display()
+    }
+
+    void searchMenu() {
+        int choice;
+        cout << "Search by: 1. ID  2. Title\nChoose: ";
+        cin >> choice;
+
+        LibraryItem* result = nullptr;
+        if (choice == 1) {
+            int id;
+            cout << "Enter ID: ";
+            cin >> id;
+            result = searchItem(id);
+        } else if (choice == 2) {
+            string title;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Enter title: ";
+            getline(cin, title);
+            result = searchItem(title);
+        } else {
+            cout << "Invalid search option.\n";
+            return;
+        }
+
+        if (result) result->display();
+        else cout << "Item not found.\n";
+    }
+
+    void borrowOrReturn(bool borrow) {
+        int id;
+        cout << "Enter item ID: ";
+        cin >> id;
+        LibraryItem* item = searchItem(id);
+
+        if (!item) {
+            cout << "Item not found.\n";
+            return;
+        }
+
+        if (borrow) item->borrowItem();
+        else item->returnItem();
+    }
+};
+
+int main() {
+    Library library;
+    int choice;
+
+    do {
+        cout << "\n========== LIBRARY MANAGEMENT SYSTEM ==========\n"
+             << "1. Add a book\n"
+             << "2. Add a magazine\n"
+             << "3. Display all items\n"
+             << "4. Search for an item\n"
+             << "5. Borrow an item\n"
+             << "6. Return an item\n"
+             << "0. Exit\n"
+             << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Please enter a valid number.\n";
+            continue;
+        }
+
+        switch (choice) {
+            case 1: library.addBook(); break;
+            case 2: library.addMagazine(); break;
+            case 3: library.displayAll(); break;
+            case 4: library.searchMenu(); break;
+            case 5: library.borrowOrReturn(true); break;
+            case 6: library.borrowOrReturn(false); break;
+            case 0: cout << "Thank you for using the system.\n"; break;
+            default: cout << "Invalid choice. Try again.\n";
+        }
+    } while (choice != 0);
+
+    return 0;
+}
